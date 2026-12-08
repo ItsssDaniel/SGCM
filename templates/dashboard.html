@@ -1,0 +1,167 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block content %}
+<style> .navbar { display: none !important; } </style>
+<script src="https://unpkg.com/lucide@latest"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<div class="dashboard-layout">
+    <aside class="sidebar">
+        <div class="sidebar-header">
+            <h2 class="navbar-brand">SGCM MEDIC</h2>
+        </div>
+        <nav class="sidebar-nav">
+            <a href="{% url 'dashboard' %}"><i data-lucide="layout-dashboard"></i> Dashboard</a>
+            
+            {% if user.tipo_usuario == 'administrador' %}
+                <a href="{% url 'lista_usuarios' %}"><i data-lucide="users"></i> Usuarios</a>
+            {% endif %}
+            
+            <a href="{% url 'lista_citas' %}"><i data-lucide="calendar"></i> Citas</a>
+            
+            {% if user.tipo_usuario == 'administrador' or user.tipo_usuario == 'recepcionista' %}
+                <a href="{% url 'reportes' %}"><i data-lucide="file-bar-chart"></i> Reportes</a>
+            {% endif %}
+            
+            <hr style="border: none; border-top: 1px solid var(--border-color); margin: 1rem 0; opacity: 0.15;">
+            
+            <a href="/"><i data-lucide="home"></i> Ver Inicio Público</a>
+            <a href="{% url 'contacto' %}"><i data-lucide="phone"></i> Contacto / Soporte</a>
+        </nav>
+        <div class="sidebar-footer">
+            <div class="user-info">
+                <strong>{{ user.get_full_name|default:user.username }}</strong>
+                <span class="user-role">{{ user.tipo_usuario|title }}</span>
+            </div>
+            <form method="POST" action="{% url 'logout' %}">
+                {% csrf_token %}
+                <button type="submit" class="btn-logout"><i data-lucide="log-out"></i> Salir</button>
+            </form>
+        </div>
+    </aside>
+
+    <main class="dashboard-content">
+        <header class="dashboard-header">
+            <div>
+                <h1 style="font-size: 1.5rem; color: var(--text-main);">Panel de Administración</h1>
+                <p style="color: var(--text-muted); font-size: 0.9rem;">Vista general del sistema SGCM MEDIC</p>
+            </div>
+            <div class="notification-badge" title="Mensajes sin leer">
+                <i data-lucide="mail"></i>
+                <span class="badge">{{ mensajes_nuevos }}</span>
+            </div>
+        </header>
+
+        <div class="metrics-grid">
+            <div class="metric-card">
+                <div class="metric-header">
+                    <span>Total Citas</span>
+                    <i data-lucide="calendar" style="color: var(--primary-blue);"></i>
+                </div>
+                <h3>{{ total_citas }}</h3>
+            </div>
+            
+            <div class="metric-card">
+                <div class="metric-header">
+                    <span>Total Médicos</span>
+                    <i data-lucide="stethoscope" style="color: #10b981;"></i>
+                </div>
+                <h3>{{ total_medicos }}</h3>
+            </div>
+            
+            <div class="metric-card">
+                <div class="metric-header">
+                    <span>Pacientes Activos</span>
+                    <i data-lucide="users" style="color: #f59e0b;"></i>
+                </div>
+                <h3>{{ total_pacientes }}</h3>
+            </div>
+            
+            <div class="metric-card">
+                <div class="metric-header">
+                    <span>Tasa de Confirmación</span>
+                    <i data-lucide="activity" style="color: #8b5cf6;"></i>
+                </div>
+                <h3>100%</h3> 
+            </div>
+        </div>
+
+        <div class="charts-grid" style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-top: 2rem;">
+            <div class="chart-card" style="background: white; padding: 1.5rem; border-radius: 12px; border: 1px solid var(--border-color); box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
+                <h3 style="font-size: 1.1rem; margin-bottom: 1rem; color: var(--text-main);">Distribución de Citas por Estado</h3>
+                <div style="position: relative; height: 300px; width: 100%; display: flex; justify-content: center;">
+                    <canvas id="citasChart"></canvas>
+                </div>
+            </div>
+
+            <div class="chart-card" style="background: white; padding: 1.5rem; border-radius: 12px; border: 1px solid var(--border-color); box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
+                <h3 style="font-size: 1.1rem; margin-bottom: 1rem; color: var(--text-main);">Usuarios por Tipo</h3>
+                <div style="position: relative; height: 300px; width: 100%;">
+                    <canvas id="usuariosChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+    </main>
+</div>
+
+<script>lucide.createIcons();</script>
+
+<script>
+    document.addEventListener("DOMContentLoaded", function() {
+        // Parseamos los datos JSON que nos mandó la vista de Django
+        const rolesLabels = JSON.parse('{{ roles_labels|safe }}');
+        const rolesData = JSON.parse('{{ roles_data|safe }}');
+        const estadosLabels = JSON.parse('{{ estados_labels|safe }}');
+        const estadosData = JSON.parse('{{ estados_data|safe }}');
+
+        // --- GRÁFICO DE CITAS (PASTEL) ---
+        const ctxCitas = document.getElementById('citasChart').getContext('2d');
+        new Chart(ctxCitas, {
+            type: 'doughnut',
+            data: {
+                labels: estadosLabels,
+                datasets: [{
+                    data: estadosData,
+                    backgroundColor: [
+                        '#10b981', // Verde (Confirmadas)
+                        '#f59e0b', // Amarillo (Pendientes)
+                        '#ef4444', // Rojo (Canceladas)
+                        '#3b82f6'  // Azul (Completadas/Otros)
+                    ],
+                    borderWidth: 0
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { position: 'bottom' } }
+            }
+        });
+
+        // --- GRÁFICO DE USUARIOS (BARRAS) ---
+        const ctxUsuarios = document.getElementById('usuariosChart').getContext('2d');
+        new Chart(ctxUsuarios, {
+            type: 'bar',
+            data: {
+                labels: rolesLabels,
+                datasets: [{
+                    label: 'Cantidad',
+                    data: rolesData,
+                    backgroundColor: '#3b82f6', // Color principal azul
+                    borderRadius: 6
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: {
+                    y: { beginAtZero: true, ticks: { stepSize: 1 } }
+                }
+            }
+        });
+    });
+</script>
+{% endblock %}

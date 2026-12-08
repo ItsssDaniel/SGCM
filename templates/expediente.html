@@ -1,0 +1,139 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block content %}
+<style> .navbar { display: none !important; } </style>
+<script src="https://unpkg.com/lucide@latest"></script>
+
+<div class="dashboard-layout">
+    <aside class="sidebar">
+        <div class="sidebar-header">
+            <h2 class="navbar-brand">SGCM MEDIC</h2>
+        </div>
+        <nav class="sidebar-nav">
+            <a href="{% url 'dashboard' %}"><i data-lucide="layout-dashboard"></i> Dashboard</a>
+            <a href="{% url 'lista_usuarios' %}" class="active"><i data-lucide="users"></i> Usuarios</a>
+            <a href="{% url 'lista_citas' %}"><i data-lucide="calendar"></i> Citas</a>
+           <a href="{% url 'reportes' %}"><i data-lucide="file-bar-chart"></i> Reportes</a>
+        </nav>
+        <div class="sidebar-footer">
+            <div class="user-info">
+                <strong>{{ user.get_full_name|default:user.username }}</strong>
+                <span class="user-role">{{ user.tipo_usuario|title }}</span>
+            </div>
+            <form method="POST" action="{% url 'logout' %}">
+                {% csrf_token %}
+                <button type="submit" class="btn-logout"><i data-lucide="log-out"></i> Salir</button>
+            </form>
+        </div>
+    </aside>
+
+    <main class="dashboard-content">
+        <header class="dashboard-header" style="align-items: center; margin-bottom: 2rem;">
+            <div>
+                <a href="{% url 'lista_usuarios' %}" style="color: var(--text-muted); text-decoration: none; display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem; font-size: 0.9rem;">
+                    <i data-lucide="arrow-left" style="width: 16px; height: 16px;"></i> Volver a Usuarios
+                </a>
+                <h1 style="font-size: 1.5rem; color: var(--text-main);">Expediente Clínico</h1>
+                <p style="color: var(--text-muted); font-size: 0.9rem;">Paciente: {{ paciente.get_full_name|default:paciente.username }}</p>
+            </div>
+            <button class="btn-primary" onclick="window.print()" style="display: flex; align-items: center; gap: 0.5rem;">
+                <i data-lucide="printer" style="width: 18px; height: 18px;"></i> Imprimir Expediente
+            </button>
+        </header>
+
+        <div style="display: grid; grid-template-columns: 350px 1fr; gap: 2rem;">
+            
+            <div style="background: white; border-radius: 12px; border: 1px solid var(--border-color); padding: 1.5rem; height: fit-content; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
+                <div style="display: flex; align-items: center; gap: 1rem; margin-bottom: 1.5rem; padding-bottom: 1.5rem; border-bottom: 1px solid var(--border-color);">
+                    <div class="avatar-circle" style="width: 60px; height: 60px; font-size: 1.5rem;">
+                        {{ paciente.first_name|first|default:paciente.username|first|upper }}
+                    </div>
+                    <div>
+                        <h3 style="color: var(--text-main); margin-bottom: 0.25rem;">{{ paciente.get_full_name|default:paciente.username }}</h3>
+                        <p style="color: var(--text-muted); font-size: 0.85rem;">ID Paciente: #{{ paciente.id|stringformat:"04d" }}</p>
+                    </div>
+                </div>
+
+                <h4 style="font-size: 0.9rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 1rem;">Datos Vitales</h4>
+                
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1.5rem;">
+                    <div style="background: #f8fafc; padding: 1rem; border-radius: 8px;">
+                        <span style="font-size: 0.8rem; color: var(--text-muted); display: block; margin-bottom: 0.25rem;">Tipo de Sangre</span>
+                        <strong style="color: #ef4444; font-size: 1.1rem;">{{ paciente.tipo_sangre|default:"No reg." }}</strong>
+                    </div>
+                    <div style="background: #f8fafc; padding: 1rem; border-radius: 8px;">
+                        <span style="font-size: 0.8rem; color: var(--text-muted); display: block; margin-bottom: 0.25rem;">Nacimiento</span>
+                        <strong style="color: var(--text-main); font-size: 1.1rem;">{{ paciente.fecha_nacimiento|date:"d/m/Y"|default:"No reg." }}</strong>
+                    </div>
+                    <div style="background: #f8fafc; padding: 1rem; border-radius: 8px;">
+                        <span style="font-size: 0.8rem; color: var(--text-muted); display: block; margin-bottom: 0.25rem;">Peso</span>
+                        <strong style="color: var(--text-main); font-size: 1.1rem;">{{ paciente.peso|default:"--" }} kg</strong>
+                    </div>
+                    <div style="background: #f8fafc; padding: 1rem; border-radius: 8px;">
+                        <span style="font-size: 0.8rem; color: var(--text-muted); display: block; margin-bottom: 0.25rem;">Altura</span>
+                        <strong style="color: var(--text-main); font-size: 1.1rem;">{{ paciente.altura|default:"--" }} m</strong>
+                    </div>
+                </div>
+
+                <h4 style="font-size: 0.9rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.75rem;">Alergias y Condiciones</h4>
+                <div style="background: #fee2e2; border: 1px solid #fca5a5; padding: 1rem; border-radius: 8px; color: #991b1b; font-size: 0.9rem;">
+                    {% if paciente.alergias %}
+                        {{ paciente.alergias|linebreaksbr }}
+                    {% else %}
+                        No se han registrado alergias.
+                    {% endif %}
+                </div>
+                
+                <h4 style="font-size: 0.9rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; margin-top: 1.5rem; margin-bottom: 0.75rem;">Contacto</h4>
+                <p style="font-size: 0.9rem; color: var(--text-main); margin-bottom: 0.5rem;"><i data-lucide="phone" style="width: 14px; height: 14px; display: inline; margin-right: 0.5rem; color: var(--text-muted);"></i> {{ paciente.telefono|default:"No registrado" }}</p>
+                <p style="font-size: 0.9rem; color: var(--text-main);"><i data-lucide="mail" style="width: 14px; height: 14px; display: inline; margin-right: 0.5rem; color: var(--text-muted);"></i> {{ paciente.email }}</p>
+            </div>
+
+            <div style="background: white; border-radius: 12px; border: 1px solid var(--border-color); padding: 1.5rem; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
+                <h3 style="color: var(--text-main); margin-bottom: 1.5rem; font-size: 1.1rem; display: flex; align-items: center; gap: 0.5rem;">
+                    <i data-lucide="history" style="color: var(--primary-blue);"></i> Historial de Consultas
+                </h3>
+                
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Fecha</th>
+                            <th>Médico</th>
+                            <th>Motivo</th>
+                            <th>Estado</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for cita in citas %}
+                        <tr>
+                            <td style="font-weight: 500; color: var(--text-main);">
+                                {{ cita.fecha|date:"d M Y" }}<br>
+                                <span style="font-size: 0.8rem; color: var(--text-muted); font-weight: normal;">{{ cita.hora|time:"H:i" }}</span>
+                            </td>
+                            <td>Dr. {{ cita.medico.last_name }}</td>
+                            <td style="color: var(--text-muted); font-size: 0.9rem;">{{ cita.motivo }}</td>
+                            <td>
+                                <span class="badge badge-{{ cita.estado }}">
+                                    {{ cita.estado|title }}
+                                </span>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="4" style="text-align: center; padding: 3rem; color: var(--text-muted);">
+                                <i data-lucide="folder-search" style="width: 48px; height: 48px; opacity: 0.5; margin-bottom: 1rem;"></i>
+                                <p>Este paciente aún no tiene citas registradas en su historial.</p>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+        </div>
+    </main>
+</div>
+
+<script>lucide.createIcons();</script>
+{% endblock %}

@@ -1,0 +1,96 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block content %}
+<div class="contact-header">
+    <h2>Contáctanos</h2>
+    <p>Estamos aquí para ayudarte. Contáctanos por cualquier consulta o solicitud.</p>
+</div>
+
+<!-- Grid principal: Mapa + Información -->
+<div class="contact-main-grid">
+    <!-- Columna Izquierda: Mapa -->
+    <div class="map-section card">
+        <div class="card-header">
+            <h3><i data-lucide="map-pin" class="header-icon"></i> Nuestra Ubicación</h3>
+        </div>
+        <div class="card-body">
+            <div class="mapa-embed">
+                <iframe 
+                    src="https://maps.google.com/maps?q=Instituto%20Tecnol%C3%B3gico%20de%20Morelia&t=&z=15&ie=UTF8&iwloc=&output=embed"
+                    width="100%" height="350" style="border:0; border-radius: 8px;" 
+                    allowfullscreen="" loading="lazy" referrerpolicy="no-referrer-when-downgrade">
+                </iframe>
+            </div>
+            <div class="ubicacion-detalles">
+                <h4>Tecnológico Nacional de México, Campus Morelia</h4>
+                <p><i data-lucide="map" class="small-icon"></i> Av. Tecnológico #1500, Col. Lomas de Santiaguito, Morelia, Michoacán</p>
+                <p><strong>C.P. 58120</strong></p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Columna Derecha: Info y Formulario -->
+    <div class="contact-info-section">
+        <div class="contact-info-grid mb-2">
+            <div class="info-card-small">
+                <i data-lucide="phone"></i>
+                <div>
+                    <strong>Teléfonos</strong>
+                    <p>+52 (443) 312 1570</p>
+                </div>
+            </div>
+            <div class="info-card-small">
+                <i data-lucide="mail"></i>
+                <div>
+                    <strong>Email</strong>
+                    <p>sgcm.medic@tecnm.mx</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="contact-form-section card">
+            <div class="card-header">
+                <h3><i data-lucide="send" class="header-icon"></i> Envíanos un Mensaje</h3>
+            </div>
+            <div class="card-body">
+               <form id="formContacto" method="POST" action="{% url 'contacto' %}">
+                    {% csrf_token %}
+                    <div class="form-group">
+                        <label>Nombre Completo</label>
+                        <input type="text" id="nombre" name="nombre" required placeholder="Tu nombre">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label>Correo Electrónico</label>
+                        <input type="email" id="email" name="email" required placeholder="tu@email.com">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label>Mensaje</label>
+                        <textarea id="mensaje" name="mensaje" rows="4" required placeholder="Escribe tu mensaje aquí..."></textarea>
+                    </div>
+                    
+                    <div class="form-actions">
+                        <button type="button" class="btn-outline" onclick="limpiarFormulario()">Limpiar</button>
+                        <button type="submit" class="btn-submit" id="btnEnviar">Enviar Mensaje</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    lucide.createIcons();
+
+    // Este bloque atrapa los mensajes del backend de Django y lanza tu alerta visual
+    {% if messages %}
+        {% for message in messages %}
+            document.addEventListener("DOMContentLoaded", function() {
+                mostrarAlerta("{{ message }}");
+            });
+        {% endfor %}
+    {% endif %}
+</script>
+{% endblock %}
