@@ -1,0 +1,38 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block content %}
+<div class="login-container">
+    <div class="login-card">
+        <h2>Iniciar Sesión</h2>
+        <p>Ingresa tus credenciales para acceder al sistema</p>
+
+        {% if form.errors %}
+            <div class="error-msg">Tu usuario o contraseña son incorrectos. Intenta de nuevo.</div>
+        {% endif %}
+
+        <form method="POST" action="{% url 'login' %}">
+            {% csrf_token %}
+            <div class="form-group">
+                <label for="id_username">Correo Electrónico / Usuario</label>
+                <input type="text" name="username" id="id_username" placeholder="admin@sgcm.com" required>
+            </div>
+            
+            <div class="form-group">
+                <label for="id_password">Contraseña</label>
+                <input type="password" name="password" id="id_password" placeholder="••••••••" required>
+            </div>
+
+            <div style="text-align: center; margin-top: 1rem;">
+                <a href="{% url 'password_reset' %}" style="color: var(--primary-blue); font-size: 0.85rem; text-decoration: none;">¿Olvidaste tu contraseña?</a>
+            </div>
+            
+            <button type="submit" class="btn-submit">Ingresar</button>
+        </form>
+
+        <div class="test-credentials">
+            Credenciales de prueba: admin@sgcm.com / admin123
+        </div>
+    </div>
+</div>
+{% endblock %}

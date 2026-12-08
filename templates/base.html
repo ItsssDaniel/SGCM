@@ -1,0 +1,84 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SGCM MEDIC</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{% static 'css/style.css' %}">
+</head>
+<body>
+    <nav class="navbar">
+        <a href="/" class="navbar-brand">SGCM MEDIC</a>
+       <div class="nav-links">
+            {% if user.is_authenticated %}
+                
+                {% if user.tipo_usuario == 'paciente' %}
+                    <a href="/">Inicio</a>
+                    <a href="{% url 'perfil_paciente' %}">Mi Perfil</a>
+                    <a href="{% url 'contacto' %}">Contacto</a>
+                
+                {% else %}
+                    <a href="/">Inicio</a>
+                    <a href="{% url 'dashboard' %}">Panel Principal</a>
+                    
+                    {% if user.tipo_usuario == 'administrador' %}
+                        <a href="{% url 'lista_usuarios' %}">Usuarios</a>
+                    {% endif %}
+                    
+                    <a href="{% url 'lista_citas' %}">Citas</a>
+                    
+                    {% if user.tipo_usuario == 'administrador' or user.tipo_usuario == 'recepcionista' %}
+                        <a href="{% url 'reportes' %}">Reportes</a>
+                    {% endif %}
+                    <a href="{% url 'contacto' %}">Contacto</a>
+                {% endif %}
+
+                <span style="margin-left: 20px; font-weight: 600; color: var(--primary-blue);">
+                    Hola, {{ user.first_name|default:user.username }}
+                </span>
+                <form method="POST" action="{% url 'logout' %}" style="display:inline;">
+                    {% csrf_token %}
+                    <button type="submit" class="btn-logout-nav" style="background: none; border: none; color: #ef4444; font-weight: 600; cursor: pointer; margin-left: 15px;">Cerrar Sesión</button>
+                </form>
+
+            {% else %}
+                <a href="/">Inicio</a> 
+                <a href="{% url 'contacto' %}">Contacto</a>
+                <a href="{% url 'login' %}" class="btn-login">Login</a>
+            {% endif %}
+        </div>
+    </nav>
+
+    <main>
+        {% block content %}
+        {% endblock %}
+    </main>
+
+    <script src="{% static 'js/main.js' %}"></script>
+    
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    
+    {% if messages %}
+        <script>
+            document.addEventListener("DOMContentLoaded", function() {
+                {% for message in messages %}
+                    // Convertimos la etiqueta de Django al tipo de icono de SweetAlert
+                    let iconType = "{{ message.tags }}" === "error" ? "error" : "success";
+                    
+                    Swal.fire({
+                        toast: true,
+                        position: 'top-end',
+                        icon: iconType,
+                        title: '{{ message }}',
+                        showConfirmButton: false,
+                        timer: 4000,
+                        timerProgressBar: true
+                    });
+                {% endfor %}
+            });
+        </script>
+    {% endif %}
+</body>
+</html>

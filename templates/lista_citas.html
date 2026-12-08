@@ -1,0 +1,477 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block content %}
+<style> 
+    .navbar { display: none !important; } 
+    
+    /* Estilos para nuestra cuadrícula de horarios interactiva */
+    .grid-horarios { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.5rem; margin-top: 0.5rem; }
+    .btn-hora { padding: 0.5rem; border: 1px solid var(--border-color); background: white; border-radius: 6px; cursor: pointer; transition: all 0.2s; font-family: inherit; font-size: 0.9rem;}
+    .btn-hora:hover:not(:disabled) { border-color: var(--primary-blue); color: var(--primary-blue); }
+    .btn-hora.seleccionada { background: var(--primary-blue); color: white; border-color: var(--primary-blue); font-weight: bold; }
+    .btn-hora:disabled { background: #fef2f2; color: #ef4444; border-color: #fca5a5; cursor: not-allowed; text-decoration: line-through; opacity: 0.7; }
+</style>
+<script src="https://unpkg.com/lucide@latest"></script>
+
+<div class="dashboard-layout">
+    <aside class="sidebar">
+        <div class="sidebar-header">
+            <h2 class="navbar-brand">SGCM MEDIC</h2>
+        </div>
+        <nav class="sidebar-nav">
+            <a href="{% url 'dashboard' %}"><i data-lucide="layout-dashboard"></i> Dashboard</a>
+            
+            {% if user.tipo_usuario == 'administrador' %}
+                <a href="{% url 'lista_usuarios' %}"><i data-lucide="users"></i> Usuarios</a>
+            {% endif %}
+            
+            <a href="{% url 'lista_citas' %}"><i data-lucide="calendar"></i> Citas</a>
+            
+            {% if user.tipo_usuario == 'administrador' or user.tipo_usuario == 'recepcionista' %}
+                <a href="{% url 'reportes' %}"><i data-lucide="file-bar-chart"></i> Reportes</a>
+            {% endif %}
+            
+            <hr style="border: none; border-top: 1px solid var(--border-color); margin: 1rem 0; opacity: 0.15;">
+            
+            <a href="/"><i data-lucide="home"></i> Ver Inicio Público</a>
+            <a href="{% url 'contacto' %}"><i data-lucide="phone"></i> Contacto / Soporte</a>
+        </nav>
+        <div class="sidebar-footer">
+            <div class="user-info">
+                <strong>{{ user.get_full_name|default:user.username }}</strong>
+                <span class="user-role">{{ user.tipo_usuario|title }}</span>
+            </div>
+            <form method="POST" action="{% url 'logout' %}">
+                {% csrf_token %}
+                <button type="submit" class="btn-logout"><i data-lucide="log-out"></i> Salir</button>
+            </form>
+        </div>
+    </aside>
+
+    <main class="dashboard-content">
+        <header class="dashboard-header" style="align-items: center;">
+            <div>
+                <h1 style="font-size: 1.5rem; color: var(--text-main);">Gestión de Citas</h1>
+                <p style="color: var(--text-muted); font-size: 0.9rem;">Total: {{ total_citas }} citas registradas</p>
+            </div>
+            <button class="btn-primary" onclick="abrirModalCita()" style="display: flex; align-items: center; gap: 0.5rem;">
+                <i data-lucide="calendar-plus" style="width: 18px; height: 18px;"></i> Nueva Cita
+            </button>
+        </header>
+
+        <div class="search-bar-container">
+            <div class="search-input-wrapper">
+                <i data-lucide="search" class="search-icon"></i>
+                <input type="text" id="buscadorCitas" onkeyup="filtrarTablaCitas()" placeholder="Buscar por paciente, médico o fecha..." class="search-input">
+            </div>
+            <button class="btn-outline" style="display: flex; align-items: center; gap: 0.5rem; margin-top:0;">
+                <i data-lucide="filter" style="width: 16px; height: 16px;"></i> Filtros
+            </button>
+        </div>
+
+        <div class="table-container">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Fecha y Hora</th>
+                        <th>Paciente</th>
+                        <th>Médico</th>
+                        <th>Motivo</th>
+                        <th style="text-align: center;">Estado</th>
+                        <th style="text-align: right;">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for cita in page_obj %}
+                    <tr>
+                        <td style="font-weight: 500; color: var(--text-main);">
+                            {{ cita.fecha|date:"d M Y" }} <br>
+                            <span style="font-size: 0.85rem; color: var(--text-muted); font-weight: normal;">
+                                <i data-lucide="clock" style="width: 12px; height: 12px; display: inline;"></i> {{ cita.hora|time:"H:i" }}
+                            </span>
+                        </td>
+                        <td>{{ cita.paciente.get_full_name|default:cita.paciente.username }}</td>
+                        <td>Dr. {{ cita.medico.get_full_name|default:cita.medico.username }}</td>
+                        <td style="color: var(--text-muted); max-width: 200px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="{{ cita.motivo }}">
+                            {{ cita.motivo }}
+                        </td>
+                        
+                        <td style="text-align: center;">
+                            <span style="padding: 0.3rem 0.8rem; border-radius: 9999px; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; display: inline-block;
+                                {% if cita.estado == 'pendiente' %}background: #fef3c7; color: #92400e;
+                                {% elif cita.estado == 'confirmada' %}background: #dbeafe; color: #1e40af;
+                                {% elif cita.estado == 'en_curso' %}background: #e0e7ff; color: #3730a3;
+                                {% elif cita.estado == 'completada' %}background: #d1fae5; color: #166534;
+                                {% elif cita.estado == 'ausente' %}background: #fee2e2; color: #991b1b;
+                                {% elif cita.estado == 'cancelada' %}background: #f3f4f6; color: #374151;{% endif %}">
+                                {% if cita.estado == 'en_curso' %}En Curso{% else %}{{ cita.estado }}{% endif %}
+                            </span>
+                        </td>
+
+                        <td style="text-align: right;">
+                            <div class="action-buttons" style="display: flex; justify-content: flex-end; align-items: center; gap: 0.5rem;">
+                                
+                                {% if user.tipo_usuario in 'administrador,medico,recepcionista' %}
+                                
+                                <form method="POST" action="{% url 'cambiar_estado_cita' cita.id %}" style="margin:0;">
+                                    {% csrf_token %}
+                                    <select name="nuevo_estado" onchange="this.form.submit()" style="padding: 0.25rem 0.5rem; border: 1px solid var(--border-color); border-radius: 6px; font-size: 0.75rem; background: #f8fafc; color: var(--text-main); cursor: pointer; outline: none; font-weight: 500;" title="Cambiar Estado Rápido">
+                                        <option value="pendiente" {% if cita.estado == 'pendiente' %}selected{% endif %}>Pendiente</option>
+                                        <option value="confirmada" {% if cita.estado == 'confirmada' %}selected{% endif %}>Confirmada</option>
+                                        <option value="en_curso" {% if cita.estado == 'en_curso' %}selected{% endif %}>En Curso</option>
+                                        <option value="completada" {% if cita.estado == 'completada' %}selected{% endif %}>Completada</option>
+                                        <option value="ausente" {% if cita.estado == 'ausente' %}selected{% endif %}>Ausente</option>
+                                        <option value="cancelada" {% if cita.estado == 'cancelada' %}selected{% endif %}>Cancelada</option>
+                                    </select>
+                                </form>
+
+                                <button class="btn-icon btn-edit" title="Editar cita"
+                                    data-id="{{ cita.id }}"
+                                    data-paciente="{{ cita.paciente.id }}"
+                                    data-medico="{{ cita.medico.id }}"
+                                    data-fecha="{{ cita.fecha|date:'Y-m-d' }}"
+                                    data-hora="{{ cita.hora|time:'H:i' }}"
+                                    data-motivo="{{ cita.motivo }}"
+                                    data-estado="{{ cita.estado }}"
+                                    onclick="abrirModalEditarCita(this)">
+                                    <i data-lucide="edit-2"></i>
+                                </button>
+                                {% endif %}
+
+                                {% if user.tipo_usuario == 'administrador' %}
+                                <form method="POST" action="{% url 'eliminar_cita' cita.id %}" style="margin: 0;" class="form-eliminar">
+                                    {% csrf_token %}
+                                    <button type="button" class="btn-icon btn-delete btn-borrar-sweet" title="Eliminar cita">
+                                        <i data-lucide="trash-2"></i>
+                                    </button>
+                                </form>
+                                {% endif %}
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="6" style="text-align: center; padding: 3rem; color: var(--text-muted);">
+                            <i data-lucide="calendar" style="width: 48px; height: 48px; opacity: 0.5; margin-bottom: 1rem;"></i>
+                            <p>No hay citas programadas en el sistema.</p>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 1rem; padding: 1rem; background: white; border: 1px solid var(--border-color); border-radius: 8px;">
+            <span style="color: var(--text-muted); font-size: 0.9rem;">
+                Mostrando página <strong>{{ page_obj.number }}</strong> de <strong>{{ page_obj.paginator.num_pages }}</strong>
+            </span>
+            
+            <div style="display: flex; gap: 0.5rem;">
+                {% if page_obj.has_previous %}
+                    <a href="?page=1" class="btn-outline" style="padding: 0.4rem 0.8rem; font-size: 0.9rem;">&laquo; Primera</a>
+                    <a href="?page={{ page_obj.previous_page_number }}" class="btn-outline" style="padding: 0.4rem 0.8rem; font-size: 0.9rem;">Anterior</a>
+                {% endif %}
+                
+                {% if page_obj.has_next %}
+                    <a href="?page={{ page_obj.next_page_number }}" class="btn-outline" style="padding: 0.4rem 0.8rem; font-size: 0.9rem;">Siguiente</a>
+                    <a href="?page={{ page_obj.paginator.num_pages }}" class="btn-outline" style="padding: 0.4rem 0.8rem; font-size: 0.9rem;">Última &raquo;</a>
+                {% endif %}
+            </div>
+        </div>
+
+        <div id="modalCita" class="modal-overlay" style="display: none;">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2><i data-lucide="calendar-plus"></i> Agendar Nueva Cita</h2>
+                    <button type="button" class="btn-close-modal" onclick="cerrarModalCita()"><i data-lucide="x"></i></button>
+                </div>
+                
+                <form method="POST" action="{% url 'lista_citas' %}" class="modal-body">
+                    {% csrf_token %}
+                    
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                        <div class="form-group">
+                            <label>Paciente *</label>
+                            <select name="paciente" required>
+                                <option value="" disabled selected>Seleccione un paciente...</option>
+                                {% for paciente in pacientes %}
+                                    <option value="{{ paciente.id }}">{{ paciente.get_full_name|default:paciente.username }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Médico Asignado *</label>
+                            <select name="medico" id="selectCitaMedico" required onchange="cargarHorariosDisponibles()">
+                                <option value="" disabled selected>Seleccione un médico...</option>
+                                {% for medico in medicos %}
+                                    <option value="{{ medico.id }}">Dr. {{ medico.get_full_name|default:medico.username }} - {{ medico.especialidad }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="form-group" style="margin-top: 1rem;">
+                        <label>Fecha *</label>
+                        <input type="date" name="fecha" id="selectCitaFecha" required min="{{ hoy }}" onchange="cargarHorariosDisponibles()" style="width: 100%; padding: 0.75rem; border: 1px solid var(--border-color); border-radius: 6px; outline: none; font-family: inherit;">
+                    </div>
+
+                    <div class="form-group" style="margin-top: 1rem; border: 1px solid var(--border-color); padding: 1rem; border-radius: 8px; background: #f8fafc;">
+                        <label style="margin-bottom: 0.5rem; display: block; font-weight: 600;">Horarios Disponibles *</label>
+                        <div id="contenedorHorarios" class="grid-horarios">
+                            <p style="grid-column: span 4; text-align: center; color: var(--text-muted); font-size: 0.85rem; margin: 0;">Selecciona un médico y una fecha primero.</p>
+                        </div>
+                        <input type="hidden" name="hora" id="inputHoraSecreta" required>
+                    </div>
+
+                    <div class="form-group" style="margin-top: 1rem;">
+                        <label>Motivo de la Consulta *</label>
+                        <textarea name="motivo" rows="3" required placeholder="Describa brevemente los síntomas o motivo de la visita..." style="width: 100%; padding: 0.75rem; border: 1px solid var(--border-color); border-radius: 6px; outline: none; font-family: inherit; resize: vertical;"></textarea>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label>Estado Inicial</label>
+                        <select name="estado">
+                            <option value="pendiente" selected>Pendiente de confirmación</option>
+                            <option value="confirmada">Confirmada</option>
+                        </select>
+                    </div>
+
+                    <div class="modal-footer" style="display: flex; justify-content: flex-end; gap: 1rem; margin-top: 1.5rem;">
+                        <button type="button" class="btn-outline" onclick="cerrarModalCita()">Cancelar</button>
+                        <button type="submit" class="btn-primary">Agendar Cita</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div id="modalEditarCita" class="modal-overlay" style="display: none;">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2><i data-lucide="edit"></i> Editar Cita</h2>
+                    <button type="button" class="btn-close-modal" onclick="cerrarModalEditarCita()"><i data-lucide="x"></i></button>
+                </div>
+                
+                <form id="formEditarCita" method="POST" action="" class="modal-body">
+                    {% csrf_token %}
+                    
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                        <div class="form-group">
+                            <label>Paciente *</label>
+                            <select name="paciente" id="editCitaPaciente" required>
+                                <option value="" disabled>Seleccione un paciente...</option>
+                                {% for paciente in pacientes %}
+                                    <option value="{{ paciente.id }}">{{ paciente.get_full_name|default:paciente.username }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Médico Asignado *</label>
+                            <select name="medico" id="editCitaMedico" required>
+                                <option value="" disabled>Seleccione un médico...</option>
+                                {% for medico in medicos %}
+                                    <option value="{{ medico.id }}">Dr. {{ medico.get_full_name|default:medico.username }} - {{ medico.especialidad }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                        <div class="form-group">
+                            <label>Fecha *</label>
+                            <input type="date" name="fecha" id="editCitaFecha" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Hora *</label>
+                            <input type="time" name="hora" id="editCitaHora" required>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Motivo de la Consulta *</label>
+                        <textarea name="motivo" id="editCitaMotivo" rows="3" required style="width: 100%; padding: 0.75rem; border: 1px solid var(--border-color); border-radius: 6px; outline: none; font-family: inherit; resize: vertical;"></textarea>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label>Estado de la Cita</label>
+                        <select name="estado" id="editCitaEstado">
+                            <option value="pendiente">Pendiente de confirmación</option>
+                            <option value="confirmada">Confirmada</option>
+                            <option value="en_curso">En Curso</option>
+                            <option value="completada">Completada</option>
+                            <option value="ausente">Ausente</option>
+                            <option value="cancelada">Cancelada</option>
+                        </select>
+                    </div>
+
+                    <div class="modal-footer" style="display: flex; justify-content: flex-end; gap: 1rem; margin-top: 1.5rem;">
+                        <button type="button" class="btn-outline" onclick="cerrarModalEditarCita()">Cancelar</button>
+                        <button type="submit" class="btn-primary">Actualizar Cita</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+    </main>
+</div>
+
+<script>lucide.createIcons();</script>
+<script>
+    lucide.createIcons();
+
+    function filtrarTablaCitas() {
+        let input = document.getElementById("buscadorCitas");
+        let filter = input.value.toLowerCase();
+        let table = document.querySelector(".data-table");
+        let tr = table.getElementsByTagName("tr");
+
+        for (let i = 1; i < tr.length; i++) {
+            let filaVisible = false;
+            let tds = tr[i].getElementsByTagName("td");
+            
+            for (let j = 0; j < tds.length - 2; j++) {
+                if (tds[j]) {
+                    if (tds[j].textContent.toLowerCase().indexOf(filter) > -1) {
+                        filaVisible = true;
+                        break;
+                    }
+                }
+            }
+            tr[i].style.display = filaVisible ? "" : "none";
+        }
+    }
+
+    // ==========================================
+    // MINI CALENDARIO DE HORARIOS DISPONIBLES
+    // ==========================================
+    function cargarHorariosDisponibles() {
+        const medico = document.getElementById('selectCitaMedico').value;
+        const fecha = document.getElementById('selectCitaFecha').value;
+        const contenedor = document.getElementById('contenedorHorarios');
+        const inputHora = document.getElementById('inputHoraSecreta');
+
+        if (!medico || !fecha) return;
+
+        contenedor.innerHTML = '<p style="grid-column: span 4; text-align: center;">Cargando disponibilidad...</p>';
+        inputHora.value = ""; 
+
+        // 1. Usamos la ruta dinámica de Django para no equivocarnos en la URL
+        const urlAPI = `{% url 'api_horarios_disponibles' %}?medico=${medico}&fecha=${fecha}`;
+
+        // 2. Hacemos la petición
+        fetch(urlAPI)
+        .then(response => response.json())
+        // ... (el resto de tu código se queda igual)g
+        .then(response => {
+            if (!response.ok) {
+                throw new Error("El servidor respondió con error: " + response.status);
+            }
+            return response.json();
+        })
+        .then(data => {
+            // Si Python mandó un error interno, lo mostramos
+            if (data.error) {
+                console.error("Error desde Python:", data.error);
+                contenedor.innerHTML = '<p style="grid-column: span 4; color: red;">Error interno del servidor al buscar citas.</p>';
+                return;
+            }
+
+            contenedor.innerHTML = '';
+            const ocupadas = data.ocupadas || []; 
+
+            let horaActual = 8;
+            let minutoActual = 0;
+
+            for(let i = 0; i < 20; i++) {
+                let hStr = horaActual.toString().padStart(2, '0');
+                let mStr = minutoActual === 0 ? "00" : "30";
+                let horaFormato = `${hStr}:${mStr}`;
+
+                let btn = document.createElement('button');
+                btn.type = "button";
+                btn.className = "btn-hora";
+                btn.textContent = horaFormato;
+
+                if (ocupadas.includes(horaFormato) || ocupadas.includes(`${horaFormato}:00`)) {
+                    btn.disabled = true;
+                    btn.title = "Ocupado";
+                } else {
+                    btn.onclick = function() {
+                        document.querySelectorAll('.btn-hora.seleccionada').forEach(b => b.classList.remove('seleccionada'));
+                        btn.classList.add('seleccionada');
+                        inputHora.value = horaFormato;
+                    };
+                }
+                
+                contenedor.appendChild(btn);
+
+                if (minutoActual === 0) {
+                    minutoActual = 30;
+                } else {
+                    minutoActual = 0;
+                    horaActual++;
+                }
+            }
+        })
+        .catch(error => {
+            // El chismoso: nos dirá en la consola por qué falló
+            console.error("La petición Fetch falló:", error);
+            contenedor.innerHTML = '<p style="grid-column: span 4; color: red;">Error de conexión. Abre la consola (F12) para ver detalles.</p>';
+        });
+    }
+
+    document.addEventListener('DOMContentLoaded', function() {
+        const botonesBorrar = document.querySelectorAll('.btn-borrar-sweet');
+        
+        botonesBorrar.forEach(boton => {
+            boton.addEventListener('click', function(e) {
+                e.preventDefault(); 
+                const formulario = this.closest('.form-eliminar'); 
+                
+                if (typeof Swal !== 'undefined') {
+                    Swal.fire({
+                        title: '¿Eliminar cita?',
+                        text: "Esta acción no se puede deshacer.",
+                        icon: 'warning',
+                        showCancelButton: true,
+                        confirmButtonColor: '#ef4444',
+                        cancelButtonColor: '#64748b',
+                        confirmButtonText: 'Sí, eliminar',
+                        cancelButtonText: 'Cancelar'
+                    }).then((result) => {
+                        if (result.isConfirmed) {
+                            formulario.submit();
+                        }
+                    });
+                } else {
+                    if (confirm('¿Estás seguro de que deseas eliminar esta cita?')) {
+                        formulario.submit();
+                    }
+                }
+            });
+        });
+    });
+
+    // ==========================================
+    // VALIDACIÓN ANTES DE ENVIAR EL FORMULARIO
+    // ==========================================
+    document.querySelector('#modalCita form').addEventListener('submit', function(e) {
+        const horaSeleccionada = document.getElementById('inputHoraSecreta').value;
+        if (!horaSeleccionada) {
+            e.preventDefault(); // Detiene el envío del formulario al servidor
+            
+            // Usamos SweetAlert si está disponible, si no, un alert normal
+            if (typeof Swal !== 'undefined') {
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'Falta la hora',
+                    text: 'Por favor, selecciona un horario disponible haciendo clic en uno de los botones de la cuadrícula.',
+                    confirmButtonColor: '#3b82f6'
+                });
+            } else {
+                alert('⚠️ Por favor selecciona un horario disponible haciendo clic en la cuadrícula.');
+            }
+        }
+    });
+</script>
+{% endblock %}

@@ -1,0 +1,61 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block content %}
+<script src="https://unpkg.com/lucide@latest"></script>
+
+<section class="hero-section">
+    <h1>Bienvenido a SGCM MEDIC</h1>
+    <p class="hero-subtitle">Sistema de Gestión de Citas Médicas - Gestiona tus citas médicas de forma fácil y eficiente</p>
+    
+    <div class="hero-actions">
+        {% if user.is_authenticated %}
+            <a href="{% url 'dashboard' %}" class="btn-primary" style="display: flex; align-items: center; gap: 0.5rem;">
+                Ir a mi Panel Principal <i data-lucide="arrow-right" style="width: 18px; height: 18px;"></i>
+            </a>
+        {% else %}
+            <a href="{% url 'login' %}" class="btn-primary">Agendar Cita</a>
+            <a href="{% url 'login' %}" class="btn-outline">Iniciar Sesión</a>
+        {% endif %}
+    </div>
+</section>
+
+<section class="services-section">
+    <h2 class="section-title">Nuestros Servicios</h2>
+    
+    <div class="services-grid">
+        <div class="service-card">
+            <div class="icon-container"><i data-lucide="calendar"></i></div>
+            <h3>Gestión de Citas</h3>
+            <p>Agenda, edita y cancela tus citas médicas fácilmente.</p>
+        </div>
+        
+        <div class="service-card">
+            <div class="icon-container"><i data-lucide="users"></i></div>
+            <h3>Registro de Médicos</h3>
+            <p>Administra el directorio completo de profesionales médicos.</p>
+        </div>
+        
+        <div class="service-card">
+            <div class="icon-container"><i data-lucide="clock"></i></div>
+            <h3>Horarios Flexibles</h3>
+            <p>Disponibilidad amplia para adaptarnos a tu agenda.</p>
+        </div>
+        
+        <div class="service-card">
+            <div class="icon-container"><i data-lucide="phone-call"></i></div>
+            <h3>Soporte 24/7</h3>
+            <p>Estamos disponibles para ayudarte en cualquier momento.</p>
+        </div>
+    </div>
+</section>
+
+<section class="cta-section">
+    <h2>¿Listo para comenzar?</h2>
+    <p>Únete a miles de pacientes que confían en nuestro sistema.</p>
+</section>
+
+<script>
+  lucide.createIcons();
+</script>
+{% endblock %}
